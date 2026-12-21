@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Keypair } from "@stellar/stellar-sdk";
 import { ConfigError, parseExpectedWasmHashes } from "@ipredict/shared";
 import { parseCorsOrigins } from "../lib/cors.js";
 import {
@@ -48,6 +49,15 @@ export const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => parseCorsOrigins(v)),
+  CORS_CREDENTIALS: optionalBool.default(false),
+  // SEP-10 admin authentication. Configure all four values together or leave all unset.
+  ADMIN_SERVER_SECRET: blankAsUnset(z.string().min(1)),
+  ADMIN_TOKEN_SECRET: blankAsUnset(z.string().min(32)),
+  ADMIN_WALLETS: z.string().optional().default("").transform((v) =>
+    [...new Set(v.split(",").map((address) => address.trim()).filter(Boolean))],
+  ),
+  ADMIN_AUTH_DOMAIN: blankAsUnset(z.string().min(1)),
+  NETWORK_PASSPHRASE: z.string().optional().default("Public Global Stellar Network ; September 2015"),
   REDIS_URL: z.string().optional().default("redis://localhost:6379"),
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -171,6 +181,31 @@ export const envSchema = z.object({
         .map((c) => c.trim())
         .filter((c) => c.length > 0),
     ),
+}).superRefine((data, ctx) => {
+  const configured = [
+    Boolean(data.ADMIN_SERVER_SECRET),
+    Boolean(data.ADMIN_TOKEN_SECRET),
+    data.ADMIN_WALLETS.length > 0,
+    Boolean(data.ADMIN_AUTH_DOMAIN),
+  ];
+  if (configured.some(Boolean) && !configured.every(Boolean)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ADMIN_SERVER_SECRET"],
+      message: "ADMIN_SERVER_SECRET, ADMIN_TOKEN_SECRET, ADMIN_WALLETS and ADMIN_AUTH_DOMAIN must be configured together",
+    });
+  }
+  for (const address of data.ADMIN_WALLETS) {
+    try {
+      Keypair.fromPublicKey(address);
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_WALLETS"],
+        message: `Invalid Stellar admin public key: ${address}`,
+      });
+    }
+  }
 });
 
 type EnvConfig = z.infer<typeof envSchema>;

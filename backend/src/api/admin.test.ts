@@ -13,6 +13,7 @@ const AUTH_DOMAIN = "ipredict.example";
 function buildTestServer(
   maintenanceState: MaintenanceState,
   redis?: { set: (...args: string[]) => Promise<"OK" | null> },
+  threshold = 1,
 ): FastifyInstance {
   const app = Fastify({ logger: false });
   app.register(createAdminRoutes({
@@ -23,6 +24,10 @@ function buildTestServer(
     networkPassphrase: Networks.TESTNET,
     authDomain: AUTH_DOMAIN,
     redis: redis as never,
+    loadAccount: async (address) => ({
+      thresholds: { med_threshold: threshold },
+      signers: [{ key: address, weight: 1 }],
+    }),
   }));
   return app;
 }
@@ -101,6 +106,29 @@ describe("Admin maintenance routes with SEP-10 authentication", () => {
       method: "GET",
       url: "/admin/maintenance",
       headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("rejects a wallet signature that does not meet its medium threshold", async () => {
+    await app.close();
+    app = buildTestServer(mockState, undefined, 2);
+    const challenge = await app.inject({
+      method: "POST",
+      url: "/admin/auth/challenge",
+      payload: { address: ADMIN_KEYPAIR.publicKey() },
+    });
+    const transaction = TransactionBuilder.fromXDR(
+      challenge.json<{ transaction: string }>().transaction,
+      Networks.TESTNET,
+    );
+    transaction.sign(ADMIN_KEYPAIR);
+    const signed = transaction.toEnvelope().toXDR("base64").toString();
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/admin/auth/verify",
+      payload: { transaction: signed },
     });
     expect(res.statusCode).toBe(401);
   });

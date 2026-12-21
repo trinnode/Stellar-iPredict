@@ -81,6 +81,7 @@ function verifyToken(
       payload.iat > now + 30 ||
       payload.exp <= now ||
       payload.exp <= payload.iat ||
+      payload.exp - payload.iat > TOKEN_TTL_SECONDS ||
       !allowedAddresses.has(payload.sub)
     ) {
       return null;
@@ -249,7 +250,7 @@ export const createAdminRoutes = (options: AdminRoutesOptions): FastifyPluginAsy
           { event: "admin_action", action: "maintenance_mode_change", actor },
           "Admin action",
         );
-        const { mode } = request.body;
+        const mode = request.body?.mode;
         if (!mode || !["off", "read_only", "full"].includes(mode)) {
           return reply.status(400).send({
             error: "Bad Request",

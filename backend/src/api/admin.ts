@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Redis } from "ioredis";
 import type { MaintenanceState, MaintenanceMode } from "../lib/maintenance.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { Keypair, WebAuth } from "@stellar/stellar-sdk";
+import { Horizon, Keypair, Networks, WebAuth } from "@stellar/stellar-sdk";
 
 const CHALLENGE_TTL_SECONDS = 300;
 const TOKEN_TTL_SECONDS = 300;
@@ -17,6 +17,11 @@ export interface AdminRoutesOptions {
   networkPassphrase: string;
   authDomain: string;
   redis?: Redis;
+  horizonUrl?: string;
+  loadAccount?: (address: string) => Promise<{
+    thresholds: { med_threshold: number };
+    signers: Array<{ key: string; weight: number }>;
+  }>;
 }
 
 interface AdminTokenPayload {
@@ -95,6 +100,15 @@ function verifyToken(
 export const createAdminRoutes = (options: AdminRoutesOptions): FastifyPluginAsync => {
   return async (server) => {
     const serverKeypair = Keypair.fromSecret(options.serverSecret);
+    const horizonUrl = options.horizonUrl ?? (
+      options.networkPassphrase === Networks.TESTNET
+        ? "https://horizon-testnet.stellar.org"
+        : "https://horizon.stellar.org"
+    );
+    const loadAccount = options.loadAccount ?? (async (address: string) => {
+      const account = await new Horizon.Server(horizonUrl).loadAccount(address);
+      return { thresholds: account.thresholds, signers: account.signers };
+    });
     const allowedAddresses = new Set(options.adminAddresses);
     if (allowedAddresses.size === 0) {
       throw new Error("ADMIN_WALLETS must contain at least one Stellar public key");
@@ -182,15 +196,19 @@ export const createAdminRoutes = (options: AdminRoutesOptions): FastifyPluginAsy
             return reply.status(401).send({ error: "Unauthorized" });
           }
 
-          const verifiedSigners = WebAuth.verifyChallengeTxSigners(
+          // Load the wallet's current signer weights and enforce its medium threshold,
+          // rather than treating a master-key signature as sufficient on every account.
+          const account = await loadAccount(clientAccountID);
+          const verifiedSigners = WebAuth.verifyChallengeTxThreshold(
             signedTransaction,
             serverKeypair.publicKey(),
             options.networkPassphrase,
-            [clientAccountID],
+            account.thresholds.med_threshold,
+            account.signers,
             options.authDomain,
             options.authDomain,
           );
-          if (!verifiedSigners.includes(clientAccountID)) {
+          if (verifiedSigners.length === 0) {
             return reply.status(401).send({ error: "Unauthorized" });
           }
 

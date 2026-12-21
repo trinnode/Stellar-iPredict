@@ -57,6 +57,7 @@ export const envSchema = z.object({
     [...new Set(v.split(",").map((address) => address.trim()).filter(Boolean))],
   ),
   ADMIN_AUTH_DOMAIN: blankAsUnset(z.string().min(1)),
+  ADMIN_HORIZON_URL: blankAsUnset(z.string().url()),
   NETWORK_PASSPHRASE: z.string().optional().default("Public Global Stellar Network ; September 2015"),
   REDIS_URL: z.string().optional().default("redis://localhost:6379"),
   NODE_ENV: z

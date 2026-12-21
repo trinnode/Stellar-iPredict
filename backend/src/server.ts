@@ -24,6 +24,8 @@ import {
   registerRequestLogging,
 } from "./lib/log.js";
 import { config } from "./config/index.js";
+import { createAdminRoutes } from "./api/admin.js";
+import { createMaintenanceState, type MaintenanceMode, type MaintenanceState } from "./lib/maintenance.js";
 
 import { createMarketsRoutes } from "./api/markets.js";
 import { registerLiveMarketRoutes, broadcastMarketUpdate } from "./api/live.js";
@@ -159,6 +161,14 @@ export interface GracefulShutdownOptions {
 /** Default drain timeout — comfortably inside a typical 30s orchestrator grace period. */
 export const DEFAULT_DRAIN_TIMEOUT_MS = 10_000;
 
+function createInMemoryMaintenanceState(): MaintenanceState {
+  let mode: MaintenanceMode = "off";
+  return {
+    async getMode() { return mode; },
+    async setMode(nextMode) { mode = nextMode; },
+  };
+}
+
 export function buildServer(options: BuildServerOptions): FastifyInstance {
   const databasePool = options.pool;
   // Tolerant reads go to the replica when one is configured. `readPool` is a
@@ -166,7 +176,7 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
   // primary, so passing it is safe in every environment.
   const readDatabasePool = options.readPool ?? databasePool;
   const redis = options.redis;
-  const corsCredentials = options.corsCredentials ?? false;
+  const corsCredentials = options.corsCredentials ?? config.CORS_CREDENTIALS;
   const allowedOrigins =
     options.corsOrigins ?? parseCorsOrigins(process.env.CORS_ORIGINS, { credentials: corsCredentials });
 
@@ -376,6 +386,28 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
   server.decorate("redis", redis);
   registerApiRoutes(server);
 
+  // Admin routes are mounted only when the complete SEP-10 configuration is present.
+  const adminAuthConfigured = Boolean(
+    config.ADMIN_SERVER_SECRET || config.ADMIN_TOKEN_SECRET ||
+    config.ADMIN_WALLETS.length > 0 || config.ADMIN_AUTH_DOMAIN,
+  );
+  if (adminAuthConfigured) {
+    if (process.env.NODE_ENV === "production" && !redis) {
+      throw new Error("Redis is required for replay-safe admin authentication in production");
+    }
+    const maintenanceState: MaintenanceState = redis
+      ? createMaintenanceState(redis, "off")
+      : createInMemoryMaintenanceState();
+    server.register(createAdminRoutes({
+      maintenanceState,
+      serverSecret: config.ADMIN_SERVER_SECRET!,
+      tokenSecret: config.ADMIN_TOKEN_SECRET!,
+      adminAddresses: config.ADMIN_WALLETS,
+      networkPassphrase: config.NETWORK_PASSPHRASE,
+      authDomain: config.ADMIN_AUTH_DOMAIN!,
+      redis,
+    }));
+  }
 
   return server;
 }

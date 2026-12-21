@@ -23,7 +23,7 @@ All Node services utilize [`loadSecrets()`](../shared/src/secrets.ts) before con
 | Variable | Services | Required (Prod) | Default / Allowed | Description |
 |---|---|---|---|---|
 | `DATABASE_URL` | `backend`, `indexer`, `oracle`, `db` | **Yes** | — | PostgreSQL connection string (`postgres://user:pass@host:5432/dbname`). |
-| `ADMIN_SERVER_SECRET`, `ADMIN_TOKEN_SECRET`, `ADMIN_WALLETS`, `ADMIN_AUTH_DOMAIN` | `backend` | Optional (all together) | — | SEP-10 admin wallet authentication. Server secret signs challenges, token secret signs short-lived bearer tokens, and ADMIN_WALLETS is a comma-separated allowlist of Stellar public keys. |
+| `ADMIN_SERVER_SECRET`, `ADMIN_TOKEN_SECRET`, `ADMIN_WALLETS`, `ADMIN_AUTH_DOMAIN`, `ADMIN_HORIZON_URL` | `backend` | Optional (all together) | — | SEP-10 admin wallet authentication. Server secret signs challenges, token secret signs short-lived bearer tokens, and ADMIN_WALLETS is a comma-separated allowlist of Stellar public keys. ADMIN_HORIZON_URL overrides the Horizon endpoint used to check the wallet signer threshold. |
 | `CORS_CREDENTIALS` | `backend` | Optional | `false` | Enables credentialed CORS. Wildcard origins are rejected during startup validation. |
 | `REDIS_URL` | `backend`, `indexer` | Optional | `redis://localhost:6379` | Redis connection URL for caching, cache invalidation, and rate limiting. |
 | `SOROBAN_RPC_URL` | `backend`, `indexer`, `oracle` | **Yes** | — | HTTPS endpoint for Stellar Soroban RPC node (e.g., `https://mainnet.sorobanrpc.com`). |

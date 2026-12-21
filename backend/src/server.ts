@@ -405,6 +405,7 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
       adminAddresses: config.ADMIN_WALLETS,
       networkPassphrase: config.NETWORK_PASSPHRASE,
       authDomain: config.ADMIN_AUTH_DOMAIN!,
+      horizonUrl: config.ADMIN_HORIZON_URL,
       redis,
     }));
   }

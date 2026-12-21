@@ -23,11 +23,11 @@ All Node services utilize [`loadSecrets()`](../shared/src/secrets.ts) before con
 | Variable | Services | Required (Prod) | Default / Allowed | Description |
 |---|---|---|---|---|
 | `DATABASE_URL` | `backend`, `indexer`, `oracle`, `db` | **Yes** | — | PostgreSQL connection string (`postgres://user:pass@host:5432/dbname`). |
-| `ADMIN_SERVER_SECRET`, `ADMIN_TOKEN_SECRET`, `ADMIN_WALLETS`, `ADMIN_AUTH_DOMAIN`, `ADMIN_HORIZON_URL` | `backend` | Optional (all together) | — | SEP-10 admin wallet authentication. Server secret signs challenges, token secret signs short-lived bearer tokens, and ADMIN_WALLETS is a comma-separated allowlist of Stellar public keys. ADMIN_HORIZON_URL overrides the Horizon endpoint used to check the wallet signer threshold. |
+| `ADMIN_SERVER_SECRET`, `ADMIN_TOKEN_SECRET`, `ADMIN_WALLETS`, `ADMIN_AUTH_DOMAIN` | `backend` | Optional (all four together) | — | SEP-10 admin wallet authentication. The server secret signs challenges, the token secret signs short-lived bearer tokens, and ADMIN_WALLETS is a comma-separated allowlist of Stellar public keys. |\n| `ADMIN_HORIZON_URL` | `backend` | Optional | Network-specific Horizon URL | Overrides the Horizon endpoint used to check admin wallet signer weights and thresholds. |
 | `CORS_CREDENTIALS` | `backend` | Optional | `false` | Enables credentialed CORS. Wildcard origins are rejected during startup validation. |
 | `REDIS_URL` | `backend`, `indexer` | Optional | `redis://localhost:6379` | Redis connection URL for caching, cache invalidation, and rate limiting. |
 | `SOROBAN_RPC_URL` | `backend`, `indexer`, `oracle` | **Yes** | — | HTTPS endpoint for Stellar Soroban RPC node (e.g., `https://mainnet.sorobanrpc.com`). |
-| `NETWORK_PASSPHRASE` | `backend`, `indexer`, `oracle` | **Yes** | `Test SDF Network ; September 2015` | Stellar network passphrase (`Public Global Stellar Network ; September 2015` for Mainnet). |
+| `NETWORK_PASSPHRASE` | `backend`, `indexer`, `oracle` | **Yes** | `Public Global Stellar Network ; September 2015` | Stellar network passphrase (`Public Global Stellar Network ; September 2015` for Mainnet). |
 | `NODE_ENV` | All | Optional | `development` | Runtime environment: `production`, `development`, or `test`. |
 | `LOG_LEVEL` | All | Optional | `info` | Logging verbosity: `debug`, `info`, `warn`, `error`. |
 | `SECRETS_BACKEND` | `backend`, `indexer`, `oracle` | Optional | `env` | Source of secrets: `env` (ambient), `env-file` (reads `SECRETS_ENV_FILE`), or `vault`. |
@@ -60,7 +60,7 @@ Deployed Soroban contract addresses (C... format) from deployment manifests (`de
 |---|---|---|---|
 | `PORT` | Optional | `4000` | Port for the HTTP API server to listen on. |
 | `HOST` | Optional | `0.0.0.0` | Host interface to bind HTTP server to. |
-| `CORS_ORIGINS` | **Yes** | Localhost only | Comma-separated list of allowed browser origins (no wildcards allowed when credentials enabled). |
+| `CORS_ORIGINS` | **Yes** | Localhost only | Comma-separated list of allowed browser origins (wildcard entries are rejected). |
 | `TRUSTED_PROXIES` | Optional | `127.0.0.1/32,::1/128` | Comma-separated CIDR ranges of reverse proxies allowed for `X-Forwarded-For` resolution. |
 | `BODY_LIMIT_BYTES` | Optional | `16384` (16 KiB) | Global maximum request payload size in bytes (returns 413 if exceeded). |
 | `REQUEST_TIMEOUT_MS` | Optional | `30000` (30s) | Server-side request processing timeout in milliseconds. |
